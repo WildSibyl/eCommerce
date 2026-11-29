@@ -1,31 +1,37 @@
 import { useState, useEffect } from "react";
 
+const PRODUCTS_URL =
+  import.meta.env.PRODUCTS_JSON_PATH || "../../products/productsList.json";
+
+// Fetch once and reuse the same promise for every hook call
+let productsPromise = null;
+
+const loadProducts = () => {
+  if (!productsPromise) {
+    productsPromise = fetch(PRODUCTS_URL)
+      .then((response) => {
+        if (!response.ok) throw new Error("Failed to load products");
+        return response.json();
+      })
+      .then((data) => data.products) // use `data` directly if the file is a plain array
+      .catch((error) => {
+        productsPromise = null; // allow a retry after a failure
+        throw error;
+      });
+  }
+  return productsPromise;
+};
+
 export const useProducts = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  // const [category, setCategory] = useState("all");
-  // const [search, setSearch] = useState("");
-  // const [sort, setSort] = useState("price-asc");
-  // const [filteredProducts, setFilteredProducts] = useState([]);
-  // const [cart, setCart] = useState([]);
 
   useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        const response = await fetch(
-          "https://fakestoreapi.in/api/products?limit=150"
-        );
-        const data = await response.json();
-        setProducts(data.products);
-      } catch (error) {
-        setError(error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchProducts();
+    loadProducts()
+      .then(setProducts)
+      .catch(setError)
+      .finally(() => setLoading(false));
   }, []);
 
   return { products, loading, error };
@@ -37,47 +43,42 @@ export const useProduct = (productId) => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const fetchProduct = async () => {
-      try {
-        const response = await fetch(
-          `https://fakestoreapi.in/api/products/${productId}`
-        );
-        const data = await response.json();
-        setProduct(data.product);
-      } catch (error) {
-        setError(error);
-      } finally {
-        setLoading(false);
-      }
-    };
+    setLoading(true);
+    setError(null);
 
-    fetchProduct();
+    loadProducts()
+      .then((products) => {
+        const found =
+          products.find((p) => String(p.id) === String(productId)) ?? null;
+        if (!found) throw new Error("Product not found");
+        setProduct(found);
+      })
+      .catch(setError)
+      .finally(() => setLoading(false));
   }, [productId]);
 
   return { product, loading, error };
 };
 
 export const useCategory = (productCategory) => {
-  const [category, setCategory] = useState(null);
+  const [category, setCategory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const fetchCategory = async () => {
-      try {
-        const response = await fetch(
-          `https://fakestoreapi.in/api/products/category?type=${productCategory}`
-        );
-        const data = await response.json();
-        setCategory(data.products);
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setLoading(false);
-      }
-    };
+    setLoading(true);
+    setError(null);
 
-    fetchCategory();
+    loadProducts()
+      .then((products) =>
+        setCategory(
+          products.filter(
+            (p) => p.category?.toLowerCase() === productCategory?.toLowerCase(),
+          ),
+        ),
+      )
+      .catch(setError)
+      .finally(() => setLoading(false));
   }, [productCategory]);
 
   return { category, loading, error };
