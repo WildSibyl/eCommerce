@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 
 const PRODUCTS_URL =
-  import.meta.env.PRODUCTS_JSON_PATH || "../../products/productsList.json";
+  import.meta.env.VITE_PRODUCTS_JSON_PATH || "../../products/productsList.json";
 
 // Fetch once and reuse the same promise for every hook call
 let productsPromise = null;
